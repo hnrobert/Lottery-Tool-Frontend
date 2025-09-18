@@ -51,6 +51,7 @@
 import { ref, reactive, onMounted, h } from 'vue';
 import { useRouter } from 'vue-router';
 import { systemApi } from '@/api';
+import { toast } from 'vue-sonner';
 import type { User, UserListParams } from '@/types/api';
 import type { TableColumn } from '@/components/common/types';
 import PageTitle from '@/components/ui/text/pageTitle.vue';
@@ -202,15 +203,17 @@ const handlePageChange = (page: number) => {
 const handleStatusChange = async (userId: string, currentStatus: string) => {
   try {
     const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
-    await systemApi.updateUserStatus(Number(userId), newStatus);
+    await systemApi.updateUser(Number(userId), { status: newStatus });
     
     // 更新本地数据
     const userIndex = users.value.findIndex(u => u.id === Number(userId));
     if (userIndex !== -1) {
       users.value[userIndex].status = newStatus;
     }
-  } catch (error) {
-    console.error('更新用户状态失败:', error);
+    
+    toast.success(`用户状态已更新为${newStatus === 'active' ? '激活' : '禁用'}`);
+  } catch {
+    toast.error('更新用户状态失败');
   }
 };
 

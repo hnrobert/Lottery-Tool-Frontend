@@ -78,13 +78,25 @@
                     <Label for="admin">管理员</Label>
                   </div>
                   <div class="flex items-center space-x-2">
-                    <RadioGroupItem id="super_admin" value="super_admin" />
-                    <Label for="super_admin">超级管理员</Label>
+                    <RadioGroupItem 
+                      id="super_admin" 
+                      value="super_admin" 
+                      :disabled="!userStore.isSuperAdmin"
+                    />
+                    <Label 
+                      for="super_admin" 
+                      :class="{ 'text-gray-400': !userStore.isSuperAdmin }"
+                    >
+                      超级管理员
+                      <span v-if="!userStore.isSuperAdmin" class="text-xs text-gray-400">
+                        (需要超级管理员权限)
+                      </span>
+                    </Label>
                   </div>
                 </RadioGroup>
               </FormControl>
               <FormDescription>
-                管理员：基本管理权限；超级管理员：完整系统权限
+                管理员：基本管理权限；超级管理员：完整系统权限（只有超级管理员可以设置此权限）
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -182,9 +194,11 @@ import { Label } from '@/components/ui/label';
 
 import { systemApi } from '@/api';
 import type { CreateUserRequest, UpdateUserRequest } from '@/types/api';
+import { useUserStore } from '@/stores/user';
 
 const route = useRoute();
 const router = useRouter();
+const userStore = useUserStore();
 
 // 判断是否为编辑模式
 const isEditMode = computed(() => !!route.params.id);
@@ -197,6 +211,14 @@ const formSchema = computed(() => {
     email: z.string().email('请输入有效的邮箱地址'),
     role: z.enum(['admin', 'super_admin'], {
       message: '请选择用户角色',
+    }).refine((value) => {
+      // 只有超级管理员可以设置super_admin权限
+      if (value === 'super_admin' && !userStore.isSuperAdmin) {
+        return false;
+      }
+      return true;
+    }, {
+      message: '只有超级管理员可以设置超级管理员权限',
     }),
     status: z.enum(['active', 'inactive']).optional(),
   };
@@ -209,10 +231,13 @@ const formSchema = computed(() => {
     }));
   }
 
-  // 编辑模式下不验证密码
+  // 编辑模式下不验证密码但添加status验证
   return toTypedSchema(z.object({
     ...baseSchema,
     password: z.string().optional(),
+    status: z.enum(['active', 'inactive'], {
+      message: '请选择用户状态',
+    }),
   }));
 });
 
@@ -270,8 +295,7 @@ const loadUser = async () => {
       created_at: user.created_at,
       updated_at: user.updated_at,
     };
-  } catch (error) {
-    console.error('加载用户数据失败:', error);
+  } catch {
     toast.error('加载用户数据失败');
   } finally {
     isLoading.value = false;
@@ -284,7 +308,7 @@ const onSubmit = form.handleSubmit(async (values) => {
   
   try {
     if (isEditMode.value && userId.value) {
-      // 更新用户
+      // 更新用户基本信息
       const updateData: UpdateUserRequest = {
         username: values.username,
         email: values.email,
@@ -293,6 +317,7 @@ const onSubmit = form.handleSubmit(async (values) => {
       };
       
       await systemApi.updateUser(userId.value, updateData);
+      
       toast.success('用户更新成功');
     } else {
       // 创建用户
@@ -310,8 +335,23 @@ const onSubmit = form.handleSubmit(async (values) => {
     // 返回用户列表
     router.push('/admin/users');
   } catch (error) {
-    console.error('保存用户失败:', error);
-    toast.error(isEditMode.value ? '更新用户失败' : '创建用户失败');
+    // 增强错误处理，提供更详细的错误信息
+    let errorMessage = isEditMode.value ? '更新用户失败' : '创建用户失败';
+    
+    if (error && typeof error === 'object' && 'message' in error) {
+      const apiError = error as { message?: string };
+      if (apiError.message?.includes('permission') || apiError.message?.includes('权限')) {
+        errorMessage = '权限不足：只有超级管理员可以设置超级管理员权限';
+      } else if (apiError.message?.includes('username') || apiError.message?.includes('用户名')) {
+        errorMessage = '用户名已存在或格式不正确';
+      } else if (apiError.message?.includes('email') || apiError.message?.includes('邮箱')) {
+        errorMessage = '邮箱地址已存在或格式不正确';
+      } else {
+        errorMessage = apiError.message || errorMessage;
+      }
+    }
+    
+    toast.error(errorMessage);
   } finally {
     isSubmitting.value = false;
   }

@@ -44,13 +44,13 @@
           <DropdownMenuGroup>
             <DropdownMenuItem>
               <BadgeCheck />
-              Account
+              账户设置
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem @click="handleLogout">
             <LogOut />
-            Log out
+            退出登录
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -104,9 +104,13 @@ defineProps<{
 
 const { isMobile } = useSidebar();
 
-const handleLogout = () => {
-  userStore.clearToken();
-  toast.success('You\'ve been logged out');
-  router.push({ name: 'Login' });
+const handleLogout = async () => {
+  try {
+    await userStore.logout();
+    toast.success('已成功退出登录');
+    router.push({ name: 'Login' });
+  } catch {
+    toast.error('退出登录失败');
+  }
 };
 </script>

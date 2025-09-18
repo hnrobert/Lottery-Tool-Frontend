@@ -28,7 +28,6 @@
 
         <!-- 抽奖码输入框 -->
         <div class="mb-6">
-          <label class="block text-sm font-medium text-gray-700 mb-2">抽奖码</label>
           <Input 
             v-model="lotteryCode" 
             placeholder="请输入抽奖码"
